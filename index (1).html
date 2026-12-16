@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Menu & Order | কিউআর মেনু ও অর্ডার</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Noto Sans Bengali', 'Inter', sans-serif; }
+    @keyframes floatBounce {
+      0%, 100% { transform: translateY(0) scale(1.08); }
+      50% { transform: translateY(-4px) scale(1.14); }
+    }
+    @keyframes waiterWalk {
+      0%, 100% { transform: translateX(-2px) rotate(-4deg); }
+      50% { transform: translateX(3px) rotate(4deg); }
+    }
+    .anim-pulse-step { animation: floatBounce 1.3s ease-in-out infinite; }
+    .anim-waiter { animation: waiterWalk 0.9s ease-in-out infinite; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800 pb-28">
+
+  <!-- Header -->
+  <header class="bg-amber-600 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 id="res-name" class="text-lg font-bold leading-tight">লোড হচ্ছে...</h1>
+        <p id="table-badge" class="text-xs bg-amber-700 inline-block px-2 py-0.5 rounded mt-0.5">Table #--</p>
+      </div>
+      <button id="lang-toggle" class="bg-white text-amber-700 text-xs font-bold px-3 py-1.5 rounded-full shadow hover:bg-amber-50 transition">
+        EN / বাং
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 py-4 space-y-4">
+
+    <!-- Missing Params Alert -->
+    <div id="missing-params" class="hidden bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl text-sm">
+      <p class="font-bold mb-1" data-i18n="invalidQrTitle">সঠিক কিউআর কোড পাওয়া যায়নি!</p>
+      <p data-i18n="invalidQrDesc">অনুগ্রহ করে টেবিলের কিউআর কোডটি আবার স্ক্যান করুন। (উদাহরণ: ?resId=demo1&table=1)</p>
+    </div>
+
+    <!-- Active Order Status Card with Animated Live Tracking & Feedback -->
+    <div id="order-status-card" class="hidden bg-white border-2 border-amber-500 rounded-xl p-4 shadow-sm space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-gray-800" data-i18n="orderStatusTitle">আপনার অর্ডারের অবস্থা</h2>
+        <span id="order-status-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-yellow-100 text-yellow-800">Pending</span>
+      </div>
+      <p id="order-id-text" class="text-xs text-gray-500"></p>
+
+      <!-- Live Animated Tracking Timeline -->
+      <div id="tracking-visual" class="pt-2 pb-1">
+        <div class="relative flex items-center justify-between">
+          <!-- Background Line -->
+          <div class="absolute left-5 right-5 top-5 h-1.5 bg-gray-200 rounded-full z-0"></div>
+          <!-- Active Progress Line -->
+          <div id="track-progress-bar" class="absolute left-5 top-5 h-1.5 bg-amber-500 rounded-full z-0 transition-all duration-700" style="width: 0%;"></div>
+
+          <!-- Step 1: Kitchen Cooking -->
+          <div class="relative z-10 flex flex-col items-center w-1/3">
+            <div id="step-1-icon" class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-lg shadow-sm border-2 border-white transition-all duration-300">
+              🍳
+            </div>
+            <span id="step-1-label" class="text-[11px] font-bold text-gray-500 mt-1.5 text-center" data-i18n="trackStep1">কিচেনে রান্না হচ্ছে</span>
+          </div>
+
+          <!-- Step 2: Packing -->
+          <div class="relative z-10 flex flex-col items-center w-1/3">
+            <div id="step-2-icon" class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-lg shadow-sm border-2 border-white transition-all duration-300">
+              📦
+            </div>
+            <span id="step-2-label" class="text-[11px] font-bold text-gray-500 mt-1.5 text-center" data-i18n="trackStep2">প্যাকিং হচ্ছে</span>
+          </div>
+
+          <!-- Step 3: Waiter Delivering -->
+          <div class="relative z-10 flex flex-col items-center w-1/3">
+            <div id="step-3-icon" class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-lg shadow-sm border-2 border-white transition-all duration-300">
+              🤵🍽️
+            </div>
+            <span id="step-3-label" class="text-[11px] font-bold text-gray-500 mt-1.5 text-center" data-i18n="trackStep3">ওয়েটার নিয়ে আসছে</span>
+          </div>
+        </div>
+      </div>
+
+      <p id="order-status-msg" class="text-sm text-gray-700 bg-amber-50/70 p-2.5 rounded-lg border border-amber-100"></p>
+
+      <!-- Customer Feedback Box (Appears when order is Completed) -->
+      <div id="feedback-box" class="hidden border-t pt-3 mt-2 space-y-2.5">
+        <h3 class="text-sm font-bold text-gray-800" data-i18n="feedbackPrompt">খাবার কেমন লাগলো? আপনার মতামত দিন</h3>
+        <div id="star-rating" class="flex gap-1.5 text-2xl cursor-pointer select-none">
+          <button type="button" data-star="1" class="star-btn text-amber-400">★</button>
+          <button type="button" data-star="2" class="star-btn text-amber-400">★</button>
+          <button type="button" data-star="3" class="star-btn text-amber-400">★</button>
+          <button type="button" data-star="4" class="star-btn text-amber-400">★</button>
+          <button type="button" data-star="5" class="star-btn text-amber-400">★</button>
+        </div>
+        <textarea id="feedback-comment" rows="2" class="w-full border rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-amber-500 outline-none" data-i18n-placeholder="feedbackPlaceholder" placeholder="আপনার অভিজ্ঞতা লিখুন (ঐচ্ছিক)..."></textarea>
+        <button type="button" id="submit-feedback-btn" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 rounded-lg text-xs shadow transition">
+          <span data-i18n="submitFeedbackBtn">ফিডব্যাক পাঠান</span>
+        </button>
+      </div>
+      <p id="feedback-thanks" class="hidden text-xs font-bold text-green-700 bg-green-50 border border-green-200 p-2.5 rounded-lg text-center" data-i18n="feedbackThanks">
+        ধন্যবাদ! আপনার মূল্যবান ফিডব্যাক জমা হয়েছে।
+      </p>
+    </div>
+
+    <!-- Menu Section -->
+    <section id="menu-section">
+      <h2 class="text-base font-bold text-gray-800 mb-3" data-i18n="menuTitle">মেনু তালিকা</h2>
+      <div id="menu-list" class="space-y-3">
+        <div class="text-center py-8 text-gray-500 text-sm" data-i18n="loadingMenu">মেনু লোড হচ্ছে...</div>
+      </div>
+    </section>
+
+    <!-- Checkout Modal / Form -->
+    <div id="checkout-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
+      <div class="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl p-5 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-4 border-b pb-2">
+          <h3 class="text-lg font-bold" data-i18n="checkoutTitle">অর্ডার কনফার্ম করুন</h3>
+          <button id="close-modal" class="text-gray-500 hover:text-gray-800 text-xl font-bold">&times;</button>
+        </div>
+
+        <div id="cart-summary" class="space-y-2 mb-4 text-sm border-b pb-3"></div>
+
+        <div class="flex justify-between font-bold text-base mb-4">
+          <span data-i18n="totalLabel">মোট দাম:</span>
+          <span id="modal-total">৳০</span>
+        </div>
+
+        <form id="order-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" data-i18n="nameLabel">আপনার নাম</label>
+            <input type="text" id="cust-name" required class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" data-i18n="phoneLabel">ফোন নম্বর</label>
+            <input type="tel" id="cust-phone" required class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" data-i18n="pinLabel">টেবিল পিন (Table Pin)</label>
+            <input type="text" id="table-pin" required class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+          </div>
+
+          <p id="form-error" class="hidden text-xs text-red-600 font-semibold"></p>
+
+          <button type="submit" id="submit-order-btn" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl shadow transition">
+            <span data-i18n="placeOrderBtn">অর্ডার প্লেস করুন</span>
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Sticky Bottom Cart Bar -->
+  <div id="cart-bar" class="hidden fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg z-40">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <p class="text-xs text-gray-500"><span id="cart-count">0</span> <span data-i18n="itemsLabel">টি আইটেম</span></p>
+        <p class="font-bold text-gray-800 text-base" id="cart-total">৳0</p>
+      </div>
+      <button id="open-checkout" class="bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow transition">
+        <span data-i18n="viewCartBtn">অর্ডার করুন</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (v10) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, doc, getDoc, collection, query, where,
+      onSnapshot, addDoc, serverTimestamp, getDocs
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCQiYcjnd8Qei6fhYEfIdg7Lc-W4CjfKR8",
+      authDomain: "nsho-a798d.firebaseapp.com",
+      projectId: "nsho-a798d",
+      storageBucket: "nsho-a798d.firebasestorage.app",
+      messagingSenderId: "189778238754",
+      appId: "1:189778238754:web:99949ca329216b964d997b",
+      measurementId: "G-5RE1BNXR9E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Language Dictionary
+    const translations = {
+      bn: {
+        invalidQrTitle: "সঠিক কিউআর কোড পাওয়া যায়নি!",
+        invalidQrDesc: "অনুগ্রহ করে টেবিলের কিউআর কোডটি আবার স্ক্যান করুন। (উদাহরণ: ?resId=demo1&table=1)",
+        menuTitle: "মেনু তালিকা",
+        loadingMenu: "মেনু লোড হচ্ছে...",
+        noMenu: "এই রেস্টুরেন্টে এখনো কোনো মেনু যোগ করা হয়নি।",
+        addBtn: "যোগ করুন",
+        itemsLabel: "টি আইটেম",
+        viewCartBtn: "অর্ডার করুন",
+        checkoutTitle: "অর্ডার কনফার্ম করুন",
+        totalLabel: "মোট দাম:",
+        nameLabel: "আপনার নাম",
+        phoneLabel: "ফোন নম্বর",
+        pinLabel: "টেবিল পিন (Table Pin)",
+        placeOrderBtn: "অর্ডার প্লেস করুন",
+        placingOrder: "অর্ডার পাঠানো হচ্ছে...",
+        orderStatusTitle: "আপনার অর্ডারের অবস্থা",
+        statusPending: "অপেক্ষমান (Pending)",
+        statusAccepted: "রান্না হচ্ছে (Cooking)",
+        statusPacking: "প্যাকিং হচ্ছে (Packing)",
+        statusServing: "ওয়েটার নিয়ে আসছে (Serving)",
+        statusRejected: "বাতিল করা হয়েছে (Rejected)",
+        statusCompleted: "সম্পন্ন (Completed)",
+        msgPending: "আপনার অর্ডারটি রেস্টুরেন্টে পাঠানো হয়েছে। কনফার্মেশনের জন্য অপেক্ষা করুন।",
+        msgAccepted: "কিচেনে আপনার খাবার তৈরি হচ্ছে!",
+        msgPacking: "আপনার খাবার তৈরি হয়ে গেছে, এখন প্যাকিং হচ্ছে!",
+        msgServing: "একজন ওয়েটার আপনার খাবার নিয়ে টেবিলের দিকে আসছেন!",
+        msgRejected: "দুঃখিত, রেস্টুরেন্ট এই মুহূর্তে আপনার অর্ডারটি গ্রহণ করতে পারেনি।",
+        msgCompleted: "আপনার অর্ডারটি পরিবেশন সম্পন্ন হয়েছে। ধন্যবাদ!",
+        trackStep1: "কিচেনে রান্না হচ্ছে",
+        trackStep2: "প্যাকিং হচ্ছে",
+        trackStep3: "ওয়েটার নিয়ে আসছে",
+        feedbackPrompt: "খাবার কেমন লাগলো? আপনার মতামত দিন",
+        feedbackPlaceholder: "আপনার অভিজ্ঞতা লিখুন (ঐচ্ছিক)...",
+        submitFeedbackBtn: "ফিডব্যাক পাঠান",
+        feedbackThanks: "ধন্যবাদ! আপনার মূল্যবান ফিডব্যাক জমা হয়েছে।",
+        wrongPin: "ভুল টেবিল পিন! অনুগ্রহ করে সঠিক পিন দিন।",
+        unavailable: "স্টক শেষ",
+        tableText: "টেবিল"
+      },
+      en: {
+        invalidQrTitle: "Invalid QR Code!",
+        invalidQrDesc: "Please scan the table QR code again. (Example: ?resId=demo1&table=1)",
+        menuTitle: "Menu",
+        loadingMenu: "Loading menu...",
+        noMenu: "No menu items available for this restaurant yet.",
+        addBtn: "Add",
+        itemsLabel: "items",
+        viewCartBtn: "Checkout",
+        checkoutTitle: "Confirm Order",
+        totalLabel: "Total:",
+        nameLabel: "Your Name",
+        phoneLabel: "Phone Number",
+        pinLabel: "Table Pin",
+        placeOrderBtn: "Place Order",
+        placingOrder: "Placing order...",
+        orderStatusTitle: "Your Order Status",
+        statusPending: "Pending",
+        statusAccepted: "Cooking",
+        statusPacking: "Packing",
+        statusServing: "Out for Serve",
+        statusRejected: "Rejected",
+        statusCompleted: "Completed",
+        msgPending: "Your order has been sent to the restaurant. Waiting for confirmation.",
+        msgAccepted: "Your food is being cooked in the kitchen!",
+        msgPacking: "Your food is ready and currently being packed!",
+        msgServing: "A waiter is bringing your food to your table!",
+        msgRejected: "Sorry, the restaurant could not accept your order at this moment.",
+        msgCompleted: "Your order is completed. Thank you!",
+        trackStep1: "Cooking in Kitchen",
+        trackStep2: "Packing",
+        trackStep3: "Waiter Bringing",
+        feedbackPrompt: "How was the food? Rate & leave feedback",
+        feedbackPlaceholder: "Write your experience (optional)...",
+        submitFeedbackBtn: "Submit Feedback",
+        feedbackThanks: "Thank you! Your feedback has been submitted.",
+        wrongPin: "Incorrect Table Pin! Please enter the valid pin.",
+        unavailable: "Unavailable",
+        tableText: "Table"
+      }
+    };
+
+    let currentLang = 'bn';
+    let menuItems = [];
+    let cart = {}; // { itemId: qty }
+    let restaurantName = "Restaurant";
+    let lastCustomerName = "";
+    let activeOrderId = null;
+    let selectedRating = 5;
+    let feedbackSubmitted = false;
+
+    // URL Parameters
+    const urlParams = new URLSearchParams(window.location.search);
+    const resId = urlParams.get('resId');
+    const tableNumber = urlParams.get('table');
+
+    function t(key) {
+      return translations[currentLang][key] || key;
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        el.textContent = t(key);
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        el.placeholder = t(key);
+      });
+      document.getElementById('table-badge').textContent = `${t('tableText')} #${tableNumber || '--'}`;
+      renderMenu();
+      updateCartUI();
+    }
+
+    document.getElementById('lang-toggle').addEventListener('click', () => {
+      currentLang = currentLang === 'bn' ? 'en' : 'bn';
+      applyTranslations();
+    });
+
+    // Init
+    if (!resId || !tableNumber) {
+      document.getElementById('missing-params').classList.remove('hidden');
+      document.getElementById('menu-section').classList.add('hidden');
+      document.getElementById('res-name').textContent = "QR Menu";
+    } else {
+      document.getElementById('table-badge').textContent = `${t('tableText')} #${tableNumber}`;
+      loadRestaurantAndMenu();
+    }
+
+    async function loadRestaurantAndMenu() {
+      try {
+        const resDoc = await getDoc(doc(db, "restaurants", resId));
+        if (resDoc.exists()) {
+          restaurantName = resDoc.data().name || "Restaurant";
+          document.getElementById('res-name').textContent = restaurantName;
+        } else {
+          document.getElementById('res-name').textContent = resId;
+        }
+      } catch (e) {
+        console.error("Error loading restaurant:", e);
+        document.getElementById('res-name').textContent = "Menu";
+      }
+
+      // Real-time Menu Listener
+      const menuRef = collection(db, "restaurants", resId, "menu");
+      onSnapshot(menuRef, (snapshot) => {
+        menuItems = [];
+        snapshot.forEach(docSnap => {
+          menuItems.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        renderMenu();
+      }, (err) => {
+        console.error("Menu error:", err);
+        document.getElementById('menu-list').innerHTML = `<p class="text-center text-red-500 text-sm py-4">Error loading menu.</p>`;
+      });
+    }
+
+    function renderMenu() {
+      const list = document.getElementById('menu-list');
+      if (menuItems.length === 0) {
+        list.innerHTML = `<div class="text-center py-8 text-gray-500 text-sm">${t('noMenu')}</div>`;
+        return;
+      }
+
+      list.innerHTML = menuItems.map(item => {
+        const name = currentLang === 'bn' ? (item.name_bn || item.name_en || item.name) : (item.name_en || item.name_bn || item.name);
+        const qty = cart[item.id] || 0;
+        const available = item.isAvailable !== false;
+
+        return `
+          <div class="bg-white rounded-xl p-3.5 shadow-sm border border-gray-100 flex items-center justify-between gap-3 ${!available ? 'opacity-60' : ''}">
+            <div class="flex items-center gap-3 min-w-0">
+              ${item.imageUrl
+                ? `<img src="${item.imageUrl}" alt="${name}" class="w-16 h-16 object-cover rounded-xl border border-amber-100 shrink-0" />`
+                : `<div class="w-16 h-16 bg-amber-50 rounded-xl border border-amber-100 flex items-center justify-center text-2xl shrink-0">🍽️</div>`
+              }
+              <div class="min-w-0">
+                <h3 class="font-bold text-gray-800 text-sm truncate">${name}</h3>
+                ${item.category ? `<p class="text-xs text-gray-400 truncate">${item.category}</p>` : ''}
+                <p class="font-bold text-amber-600 text-sm mt-1">₹${item.price}</p>
+              </div>
+            </div>
+            <div class="shrink-0">
+              ${!available ? `<span class="text-xs bg-gray-200 text-gray-600 px-2.5 py-1 rounded-lg">${t('unavailable')}</span>` :
+                qty === 0
+                  ? `<button onclick="window.updateCart('${item.id}', 1)" class="bg-amber-100 text-amber-700 hover:bg-amber-200 font-bold text-xs px-4 py-2 rounded-lg transition">${t('addBtn')}</button>`
+                  : `<div class="flex items-center gap-2 bg-amber-600 text-white rounded-lg px-2 py-1">
+                      <button onclick="window.updateCart('${item.id}', -1)" class="font-bold px-1.5">-</button>
+                      <span class="text-sm font-bold">${qty}</span>
+                      <button onclick="window.updateCart('${item.id}', 1)" class="font-bold px-1.5">+</button>
+                    </div>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.updateCart = (itemId, delta) => {
+      cart[itemId] = (cart[itemId] || 0) + delta;
+      if (cart[itemId] <= 0) delete cart[itemId];
+      renderMenu();
+      updateCartUI();
+    };
+
+    function getCartDetails() {
+      let count = 0;
+      let total = 0;
+      let items = [];
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = menuItems.find(i => i.id === id);
+        if (item) {
+          count += qty;
+          total += Number(item.price) * qty;
+          items.push({
+            itemId: id,
+            name_en: item.name_en || item.name || "",
+            name_bn: item.name_bn || item.name || "",
+            price: Number(item.price),
+            qty
+          });
+        }
+      }
+      return { count, total, items };
+    }
+
+    function updateCartUI() {
+      const { count, total } = getCartDetails();
+      const bar = document.getElementById('cart-bar');
+      if (count > 0) {
+        bar.classList.remove('hidden');
+        document.getElementById('cart-count').textContent = count;
+        document.getElementById('cart-total').textContent = `₹${total}`;
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    // Modal handling
+    const modal = document.getElementById('checkout-modal');
+    document.getElementById('open-checkout').addEventListener('click', () => {
+      const { items, total } = getCartDetails();
+      const summary = document.getElementById('cart-summary');
+      summary.innerHTML = items.map(i => {
+        const name = currentLang === 'bn' ? (i.name_bn || i.name_en) : (i.name_en || i.name_bn);
+        return `<div class="flex justify-between"><span>${name} &times; ${i.qty}</span><span class="font-semibold">₹${i.price * i.qty}</span></div>`;
+      }).join('');
+      document.getElementById('modal-total').textContent = `₹${total}`;
+      document.getElementById('form-error').classList.add('hidden');
+      modal.classList.remove('hidden');
+    });
+
+    document.getElementById('close-modal').addEventListener('click', () => {
+      modal.classList.add('hidden');
+    });
+
+    // Submit Order
+    document.getElementById('order-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submit-order-btn');
+      const errEl = document.getElementById('form-error');
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = t('placingOrder');
+
+      const customerName = document.getElementById('cust-name').value.trim();
+      const customerPhone = document.getElementById('cust-phone').value.trim();
+      const tablePin = document.getElementById('table-pin').value.trim();
+      const { items, total } = getCartDetails();
+
+      try {
+        // Optional Table PIN verification if tables subcollection exists
+        const tablesRef = collection(db, "restaurants", resId, "tables");
+        const q = query(tablesRef, where("tableNumber", "==", Number(tableNumber)));
+        const tableSnap = await getDocs(q);
+        if (!tableSnap.empty) {
+          const tableData = tableSnap.docs[0].data();
+          if (tableData.tablePin && String(tableData.tablePin) !== tablePin) {
+            errEl.textContent = t('wrongPin');
+            errEl.classList.remove('hidden');
+            btn.disabled = false;
+            btn.textContent = t('placeOrderBtn');
+            return;
+          }
+        }
+
+        const orderRef = await addDoc(collection(db, "orders"), {
+          restaurantId: resId,
+          tableNumber: Number(tableNumber),
+          tablePin,
+          customerName,
+          customerPhone,
+          items,
+          totalAmount: total,
+          status: "pending",
+          timestamp: serverTimestamp()
+        });
+
+        lastCustomerName = customerName;
+        feedbackSubmitted = false;
+        document.getElementById('feedback-thanks').classList.add('hidden');
+        document.getElementById('feedback-comment').value = "";
+
+        cart = {};
+        updateCartUI();
+        renderMenu();
+        modal.classList.add('hidden');
+        watchOrderStatus(orderRef.id);
+      } catch (err) {
+        console.error(err);
+        errEl.textContent = "Error placing order. Please try again.";
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = t('placeOrderBtn');
+      }
+    });
+
+    function updateTrackingAnimation(status) {
+      const visual = document.getElementById('tracking-visual');
+      const bar = document.getElementById('track-progress-bar');
+      const s1Icon = document.getElementById('step-1-icon');
+      const s2Icon = document.getElementById('step-2-icon');
+      const s3Icon = document.getElementById('step-3-icon');
+      const s1Label = document.getElementById('step-1-label');
+      const s2Label = document.getElementById('step-2-label');
+      const s3Label = document.getElementById('step-3-label');
+
+      const baseIcon = "w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-lg shadow-sm border-2 border-white transition-all duration-300";
+      const doneIcon = "w-10 h-10 rounded-full bg-green-500 text-white flex items-center justify-center text-lg shadow-md border-2 border-white transition-all duration-300";
+      const activeIcon = "w-10 h-10 rounded-full bg-amber-500 text-white flex items-center justify-center text-lg shadow-lg border-2 border-amber-200 transition-all duration-300 anim-pulse-step";
+      const waiterActiveIcon = "w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center text-lg shadow-lg border-2 border-indigo-200 transition-all duration-300 anim-waiter";
+
+      s1Icon.className = baseIcon;
+      s2Icon.className = baseIcon;
+      s3Icon.className = baseIcon;
+      s1Label.className = "text-[11px] font-bold text-gray-400 mt-1.5 text-center";
+      s2Label.className = "text-[11px] font-bold text-gray-400 mt-1.5 text-center";
+      s3Label.className = "text-[11px] font-bold text-gray-400 mt-1.5 text-center";
+
+      if (status === 'rejected') {
+        visual.classList.add('hidden');
+        return;
+      }
+      visual.classList.remove('hidden');
+
+      if (status === 'pending') {
+        bar.style.width = "0%";
+      } else if (status === 'accepted') {
+        bar.style.width = "22%";
+        s1Icon.className = activeIcon;
+        s1Label.className = "text-[11px] font-bold text-amber-700 mt-1.5 text-center";
+      } else if (status === 'packing') {
+        bar.style.width = "55%";
+        s1Icon.className = doneIcon;
+        s2Icon.className = activeIcon;
+        s1Label.className = "text-[11px] font-bold text-green-700 mt-1.5 text-center";
+        s2Label.className = "text-[11px] font-bold text-amber-700 mt-1.5 text-center";
+      } else if (status === 'serving') {
+        bar.style.width = "85%";
+        s1Icon.className = doneIcon;
+        s2Icon.className = doneIcon;
+        s3Icon.className = waiterActiveIcon;
+        s1Label.className = "text-[11px] font-bold text-green-700 mt-1.5 text-center";
+        s2Label.className = "text-[11px] font-bold text-green-700 mt-1.5 text-center";
+        s3Label.className = "text-[11px] font-bold text-indigo-700 mt-1.5 text-center";
+      } else if (status === 'completed') {
+        bar.style.width = "88%";
+        s1Icon.className = doneIcon;
+        s2Icon.className = doneIcon;
+        s3Icon.className = doneIcon;
+        s1Label.className = "text-[11px] font-bold text-green-700 mt-1.5 text-center";
+        s2Label.className = "text-[11px] font-bold text-green-700 mt-1.5 text-center";
+        s3Label.className = "text-[11px] font-bold text-green-700 mt-1.5 text-center";
+      }
+    }
+
+    function watchOrderStatus(orderId) {
+      activeOrderId = orderId;
+      const card = document.getElementById('order-status-card');
+      const badge = document.getElementById('order-status-badge');
+      const msg = document.getElementById('order-status-msg');
+      const feedbackBox = document.getElementById('feedback-box');
+      document.getElementById('order-id-text').textContent = `Order ID: ${orderId}`;
+      card.classList.remove('hidden');
+
+      onSnapshot(doc(db, "orders", orderId), (snap) => {
+        if (!snap.exists()) return;
+        const status = snap.data().status;
+        updateTrackingAnimation(status);
+
+        if (status === 'accepted') {
+          badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800";
+          badge.textContent = t('statusAccepted');
+          msg.textContent = t('msgAccepted');
+          feedbackBox.classList.add('hidden');
+        } else if (status === 'packing') {
+          badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800";
+          badge.textContent = t('statusPacking');
+          msg.textContent = t('msgPacking');
+          feedbackBox.classList.add('hidden');
+        } else if (status === 'serving') {
+          badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800";
+          badge.textContent = t('statusServing');
+          msg.textContent = t('msgServing');
+          feedbackBox.classList.add('hidden');
+        } else if (status === 'rejected') {
+          badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800";
+          badge.textContent = t('statusRejected');
+          msg.textContent = t('msgRejected');
+          feedbackBox.classList.add('hidden');
+        } else if (status === 'completed') {
+          badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-800";
+          badge.textContent = t('statusCompleted');
+          msg.textContent = t('msgCompleted');
+          if (!feedbackSubmitted) {
+            feedbackBox.classList.remove('hidden');
+          }
+        } else {
+          badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-yellow-100 text-yellow-800";
+          badge.textContent = t('statusPending');
+          msg.textContent = t('msgPending');
+          feedbackBox.classList.add('hidden');
+        }
+      });
+    }
+
+    // Star Rating & Feedback Submission
+    document.querySelectorAll('.star-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedRating = Number(btn.getAttribute('data-star'));
+        document.querySelectorAll('.star-btn').forEach(s => {
+          const val = Number(s.getAttribute('data-star'));
+          s.className = val <= selectedRating ? "star-btn text-amber-400" : "star-btn text-gray-300";
+        });
+      });
+    });
+
+    document.getElementById('submit-feedback-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('submit-feedback-btn');
+      const comment = document.getElementById('feedback-comment').value.trim();
+      btn.disabled = true;
+
+      try {
+        await addDoc(collection(db, "restaurants", resId, "feedbacks"), {
+          orderId: activeOrderId || "",
+          tableNumber: Number(tableNumber),
+          customerName: lastCustomerName || "Guest",
+          rating: selectedRating,
+          comment,
+          timestamp: serverTimestamp()
+        });
+        feedbackSubmitted = true;
+        document.getElementById('feedback-box').classList.add('hidden');
+        document.getElementById('feedback-thanks').classList.remove('hidden');
+      } catch (err) {
+        console.error(err);
+        alert("Failed to submit feedback.");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
